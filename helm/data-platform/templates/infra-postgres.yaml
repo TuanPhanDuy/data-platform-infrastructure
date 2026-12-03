@@ -1,5 +1,21 @@
 {{- if .Values.infra.postgresql.enabled }}
-{{- /* DEV-ONLY single-replica PostgreSQL for iam-service. Use managed Postgres in prod. */ -}}
+{{- /* DEV-ONLY single-replica PostgreSQL for iam-service, plus semantic-service's "semantic"
+       database and, when superset.enabled, a "superset" one on this same instance/role.
+       Use managed Postgres in prod. */ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-postgresql-initdb
+  labels:
+    {{- include "dp.commonLabels" . | nindent 4 }}
+data:
+  01-semantic-db.sql: |
+    CREATE DATABASE semantic;
+  {{- if .Values.superset.enabled }}
+  02-superset-db.sql: |
+    CREATE DATABASE {{ .Values.superset.metadataDb.database }};
+  {{- end }}
+---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -58,6 +74,16 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+      volumes:
+        {{- if not .Values.infra.postgresql.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
+        - name: initdb
+          configMap:
+            name: {{ .Release.Name }}-postgresql-initdb
   {{- if .Values.infra.postgresql.persistence.enabled }}
   volumeClaimTemplates:
     - metadata:
@@ -71,11 +97,6 @@ spec:
           requests:
             storage: {{ .Values.infra.postgresql.persistence.size }}
   {{- end }}
-{{- if not .Values.infra.postgresql.persistence.enabled }}
-      volumes:
-        - name: data
-          emptyDir: {}
-{{- end }}
 ---
 apiVersion: v1
 kind: Service
