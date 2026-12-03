@@ -4,11 +4,8 @@
 #
 # Tracks values.yaml + values-staging.yaml. Deliberately watches the same `main` branch as dev
 # and prod — the environment split comes entirely from the values overlay, not the git ref.
-# services.cube stays enabled here (values-staging.yaml doesn't override it), so
-# cube-semantic's CI-driven `services.cube.image.tag` bump on values.yaml (the commit that IS
-# the deploy, per HLD.md) lands here automatically on every reconcile. That makes staging the
-# continuous-deploy proving ground for a model change BEFORE anyone deliberately edits
-# values-prod.yaml's pinned image tags to promote it further — see app-data-platform-prod.yaml.
+# Staging floats on values.yaml's image tags, so it is where a release is proven before
+# values-prod.yaml's pinned tags are bumped to promote it — see app-data-platform-prod.yaml.
 #
 # Bootstrap (once ArgoCD itself is installed in the cluster):
 #   kubectl apply -f argocd/app-data-platform-staging.yaml

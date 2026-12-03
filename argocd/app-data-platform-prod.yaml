@@ -4,8 +4,7 @@
 #
 # Tracks values.yaml + values-prod.yaml. Watches the same `main` branch as dev/staging —
 # promotion here is NOT a different git ref, it's that values-prod.yaml pins every
-# services.*.image.tag explicitly (see that file) and services.cube.enabled: false (this example
-# targets Cube Cloud, not the in-cluster Cube values.yaml/staging track). Someone deliberately
+# services.*.image.tag explicitly (see that file). Someone deliberately
 # bumping one of those pinned tags in a reviewed PR — after it has proven itself in staging via
 # app-data-platform-staging.yaml — is what promotes a change to prod.
 #
