@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Sends typed questions to TypeSafe's Jev via OpenRouter and prints its typed answers, flagging the uncertain ones."""
 import argparse
+import http.client
 import json
+import math
 import os
 import subprocess
 import sys
@@ -23,12 +25,13 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def tracked_by_git(path):
-    """True when git tracks the file, so a committed .env can't swap in someone else's key."""
+    """True when git tracks the file, so a committed .env can't swap in someone else's key; fails closed inside a work tree."""
     try:
-        return subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", path.name],
-                              capture_output=True).returncode == 0
+        code = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", path.name],
+                              capture_output=True).returncode
     except OSError:
-        return False
+        code = None
+    return code == 0 or (code != 1 and any((f / ".git").exists() for f in [path.parent, *path.parent.parents]))
 
 
 def load_key():
@@ -37,11 +40,16 @@ def load_key():
         return os.environ["OPENROUTER_API_KEY"]
     for folder in [Path.cwd(), *Path.cwd().parents]:
         env = folder / ".env"
-        if env.is_file() and not tracked_by_git(env):
-            for line in env.read_text(encoding="utf-8").splitlines():
-                name, _, value = line.strip().partition("=")
-                if name.removeprefix("export ").strip() == "OPENROUTER_API_KEY" and value.strip():
-                    return value.strip().strip("'\"")
+        if not env.is_file() or tracked_by_git(env):
+            continue
+        try:
+            lines = env.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for line in lines:
+            name, _, value = line.strip().partition("=")
+            if name.removeprefix("export ").strip() == "OPENROUTER_API_KEY" and value.strip():
+                return value.strip().strip("'\"")
     return None
 
 
@@ -50,12 +58,20 @@ def valid_questions(questions):
             and all(isinstance(q, dict) and q.get("type") in TYPES for q in questions.values()))
 
 
-def valid_answer(answer, kind):
+def probability(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 1
+
+
+def valid_answer(answer, question):
+    kind = question["type"]
     if not isinstance(answer, dict) or answer.get("type") != kind:
         return False
     if kind == "noul":
-        return isinstance(answer.get("noul"), (int, float))
-    return answer.get(kind) is not None and isinstance(answer.get("confidence", 0), (int, float))
+        return probability(answer.get("noul"))
+    value, criteria = answer.get(kind), question.get("criteria")
+    if value is None or not probability(answer.get("confidence", 0)):
+        return False
+    return kind != "choice" or not isinstance(criteria, dict) or (isinstance(value, str) and value in criteria)
 
 
 def uncertain(answer, min_confidence, noul_band):
@@ -104,7 +120,7 @@ def main():
         detail = f": {e.read().decode(errors='replace')[:500]}" if args.verbose else " (rerun with --verbose for the body)"
         print(f"Jev HTTP {e.code}{detail}", file=sys.stderr)
         return EXIT_HTTP
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (OSError, http.client.HTTPException) as e:
         print(f"Jev unreachable: {e}", file=sys.stderr)
         return EXIT_HTTP
     except ValueError:
@@ -117,7 +133,7 @@ def main():
         return EXIT_BAD_ANSWER
     for qid, question in questions.items():
         answer = answers.get(qid)
-        if not valid_answer(answer, question["type"]):
+        if not valid_answer(answer, question):
             print(f"Jev returned no valid '{question['type']}' answer for '{qid}'", file=sys.stderr)
             return EXIT_BAD_ANSWER
         answer["uncertain"] = uncertain(answer, args.min_confidence, args.noul_band)
@@ -125,7 +141,7 @@ def main():
     print(json.dumps({
         "model": result.get("model"),
         "answers": answers,
-        "cost_usd": (result.get("usage") or {}).get("cost"),
+        "cost_usd": usage.get("cost") if isinstance(usage := result.get("usage"), dict) else None,
         "id": result.get("id"),
     }, indent=2, ensure_ascii=False))
     return 0
