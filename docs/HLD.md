@@ -121,7 +121,7 @@ flowchart LR
 | Item | Note |
 |---|---|
 | **Application images are built by hand** | No CI bumps `services.*.image.tag` yet; the loop is ready for one (D4). |
-| **A tenant account for Superset is created by hand** | After the first publish, a tenant admin creates the account through `/api/semantic/sql-credentials` and stores its key in the secret; Superset registers the connection on its next start. |
+| **A tenant account for Superset is created by hand** | After the first publish, a tenant admin creates the account through `/api/semantic/sql-credentials`, sets its username in `superset.semantic.username` and stores its key in the secret; Superset registers the connection on its next start. |
 | **semantic-service's Postgres user needs `CREATEDB`/`CREATEROLE`** | It creates one small catalog database per tenant for the SQL gateway. With a managed Postgres that forbids this, pre-create them (see `semantic-service/docs/LLD.md` §3.7). |
 | **`INFRA_REPO_TOKEN`-style write access is still a long-lived PAT** | A GitHub App installation token is the production-grade replacement once app CI exists. |
 | **This repo's own changes aren't validated by any CI** | Run `helm lint`/`helm template` by hand (LLD.md §4); a lint-on-PR workflow is a natural next step. |

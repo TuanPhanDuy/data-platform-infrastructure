@@ -252,7 +252,7 @@ superset:
     # gateway account below. Set false to add the connection by hand (Data > Databases).
     registerConnection: true
     connectionName: "Semantic layer"
-    username: "acme/superset"
+    username: ""   # <tenant-id>/<name>, as POST /api/semantic/sql-credentials returned it
   ingress:
     enabled: false
     host: superset.data-platform.local

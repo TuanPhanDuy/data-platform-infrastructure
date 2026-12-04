@@ -77,18 +77,18 @@ network policy for BI clients exists.
 semantic:
   registerConnection: true
   connectionName: "Semantic layer"
-  username: "acme/superset"     # a gateway account of the tenant Superset serves
+  username: "<tenant-id>/superset"   # the `username` POST /api/semantic/sql-credentials returned
 ```
-The init container runs, when `SUPERSET_SEMANTIC_SQL_PASSWORD` is present in the Secret (the
-`secretKeyRef` is optional):
+The init container runs, when `username` is set and `SUPERSET_SEMANTIC_SQL_PASSWORD` is present in
+the Secret (the `secretKeyRef` is optional):
 ```
 superset set-database-uri --database_name "Semantic layer" \
-  --uri "postgresql+psycopg2://acme%2Fsuperset:$PASS@<release>-semantic-service:15432/semantic?sslmode=<require|disable>"
+  --uri "postgresql+psycopg2://<tenant-id>%2Fsuperset:$PASS@<release>-semantic-service:15432/semantic?sslmode=<require|disable>"
 ```
 `sslmode=require` when `services.semantic-service.sqlGateway.tlsSecret` is set, else `disable`
 (only valid with `SQL_GATEWAY_ALLOW_PLAINTEXT=true`, i.e. dev). The `/` of the username is
 URL-encoded. Bootstrap order: deploy → publish a model → create the account
-(`POST /api/semantic/sql-credentials {"name":"superset"}`) → put its password in the Secret →
+(`POST /api/semantic/sql-credentials {"name":"superset"}`) → set `username` and put its password in the Secret →
 restart the Superset pod.
 
 ---

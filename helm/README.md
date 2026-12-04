@@ -120,7 +120,7 @@ queries them with plain SQL. Three prerequisites:
    ```bash
    curl -s -X POST https://<host>/api/semantic/sql-credentials -H 'Content-Type: application/json' \
      -H "Authorization: Bearer $TENANT_ADMIN_TOKEN" -d '{"name":"powerbi"}'   # needs semantic:manage
-   # → {"username":"acme/powerbi","password":"sk_…"}   shown once; revoke with DELETE …/{id}
+   # → {"username":"<tenant-id>/powerbi","password":"sk_…"}   shown once; revoke with DELETE …/{id}
    ```
 2. **TLS.** Mount a PKCS#12 keystore with `services.semantic-service.sqlGateway.tlsSecret`
    (`docs/LLD.md` §1); every login must then use TLS. Without one, only loopback clients can log in
@@ -147,7 +147,7 @@ Then go to Data > Datasets and pick a cube or view.
    **Database**: any name (the account decides the tenant), e.g. `semantic`.
 3. **Import** or **DirectQuery**. Queries are translated to the semantic model, so a measure keeps
    its own aggregation whatever Power BI wraps around it (ratios stay correct).
-4. Credentials: **Database** auth, user `acme/powerbi`, the password from prerequisite 1. Keep
+4. Credentials: **Database** auth, user `<tenant-id>/powerbi`, the password from prerequisite 1. Keep
    **Encrypt connection** on (the gateway requires TLS once a keystore is configured).
 5. The cubes and views appear as tables in the Navigator.
 
